@@ -398,7 +398,7 @@ export default class Agents extends View {
             // Without a space header above (priority, pinned) the row names its space.
             const full = byPriority || isPinned;
             const name = more ?? (full ? a.space_name || label(a) : (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a)));
-            const context = [a.program.name, full ? a.space_name : null, machine].filter(Boolean).join(" · ");
+            const context = [full ? a.space_name : null, a.program.name, machine].filter(Boolean).join(" · ");
             return h_flex()
                 .id(`ag-${a.address}`)
                 .relative()
