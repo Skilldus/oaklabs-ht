@@ -15,7 +15,7 @@ import { sprite } from "./sprites.js";
 import { portrait } from "./portraits.js";
 import { agentStatusMark } from "./status.js";
 
-type TreeRow = { t: TerminalInfo; lines: string[] };
+type TreeRow = { t: TerminalInfo; lines: string[]; recordOwner?: string };
 interface Group { id: string; label: string; status: Status | null; members: AgentInfo[] }
 function agentProps() { return (props() ?? {}) as { sortMenu?: boolean; overlay?: string } }
 
@@ -72,6 +72,28 @@ const kidStatus = (k: TerminalInfo, listed: ReadonlyMap<string, Status>) => {
   const s = listed.get(k.address) ?? k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
+// Claude's internal sub-agents have no terminal. Read their reported title/state:
+// no process inspection, shell commands, or Claude-private files are needed.
+function recordKids(terminal: TerminalInfo | undefined): TreeRow[] {
+  const records = terminal?.records;
+  if (!terminal || terminal.state !== "live" || !records || typeof records !== "object" || Array.isArray(records)) return [];
+  const kids: TreeRow[] = [];
+  for (const [id, value] of Object.entries(records)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const report = value as { app?: unknown; state?: unknown; title?: unknown };
+    if (report.app !== "claude-code") continue;
+    const status = report.state === "error" ? "blocked" : report.state;
+    if (status !== "working" && status !== "blocked" && status !== "idle") continue;
+    const name = typeof report.title === "string"
+      ? report.title.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").replace(/\s+/g, " ").trim() : "";
+    kids.push({
+      t: { address: `record-${JSON.stringify([terminal.address, id])}`, state: "live", status, name: name || `Sous-agent ${kids.length + 1}` },
+      lines: [], recordOwner: terminal.address,
+    });
+  }
+  return kids;
+}
+const SUB_STATUS: Readonly<Record<string, string>> = { working: "En cours", blocked: "Attend ton aide", idle: "Au repos" };
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -206,13 +228,18 @@ export default class Agents extends View {
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  private tree(all: TerminalInfo[], addr: string, lead: string[] = []): TreeRow[] {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
-    return kids.flatMap((k, i) => {
+  private tree(all: TerminalInfo[], addr: string, lead: string[] = [], visited = new Set<string>()): TreeRow[] {
+    if (visited.has(addr)) return [];
+    visited.add(addr);
+    const kids: TreeRow[] = [
+      ...all.filter((k) => k.parent === addr && k.state === "live" && !visited.has(k.address)).map(t => ({ t, lines: [] })),
+      ...recordKids(all.find(k => k.address === addr)),
+    ];
+    return kids.flatMap((kid, i) => {
       const last = i === kids.length - 1;
       return [
-        { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
+        { ...kid, lines: [...lead, last ? "└" : "├"] },
+        ...(kid.recordOwner ? [] : this.tree(all, kid.t.address, [...lead, last ? "" : "│"], visited)),
       ];
     });
   }
@@ -220,6 +247,7 @@ export default class Agents extends View {
   private subRow(t: Theme, s: TreeRow, shown: string | null | undefined, avatar?: string | null) {
     const k = s.t;
     const st = kidStatus(k, this.listed);
+    const name = k.name || k.template || k.program?.name || k.address;
     const pic = avatar ? image(avatar).id(`sub-sprite-${k.address}`).size(20).flex_none() : icon(k.program, 14, t.foreground);
     const on = k.address === shown;
     return h_flex()
@@ -234,12 +262,14 @@ export default class Agents extends View {
       .text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
+      .on_click(() => (s.recordOwner ? run("pane.focus", { terminal: s.recordOwner })
+        : this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
       .children(pic ? [div().mr(8).child(pic)] : [])
-      .child(div().flex_1().truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
+      .child(div().flex_1().min_w(0).truncate().tooltip(name).text_color(on ? t.foreground : t.muted).child(name))
+      .when(Boolean(s.recordOwner), el => el.child(div().flex_none().mr(6).text_size(11).text_color(t.dim).child(SUB_STATUS[st ?? ""] ?? "")))
       .child(this.status({ status: st }, true));
   }
 
@@ -275,15 +305,24 @@ export default class Agents extends View {
     this.migratePins(all);
     const shown = focused()?.agent;
     const now = Date.now();
+    const children = new Map(list.map(a => [a.address, this.tree(all, a.address)]));
+    // Roll up UI state only; collection XP above still uses the real parent turn.
+    list = list.map(a => {
+      const status = (children.get(a.address) ?? []).reduce<Status>((status, s) => {
+        const child = kidStatus(s.t, this.listed);
+        return rankOfStatus(child) > rankOfStatus(status) ? child as Status : status;
+      }, a.status);
+      return status === a.status ? a : { ...a, status };
+    });
     this.track(list, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
-    const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    const nested = new Set(collapsed ? [] : list.flatMap((a) => (children.get(a.address) ?? []).filter(s => !s.recordOwner).map((s) => s.t.address)));
     list = list.filter((a) => a.pinned || !nested.has(a.address));
     const tabCounts = new Map<string, number>();
     for (const a of list) tabCounts.set(a.tab, (tabCounts.get(a.tab) ?? 0) + 1);
     const byPriority = sort.id === "priority";
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => rankOfStatus(kidStatus(s.t, this.listed))))]));
+    const urgency = new Map(list.map((a) => [a.address, this.rank(a)]));
     const rankOf = (a: AgentInfo) => urgency.get(a.address) ?? 0;
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
@@ -292,7 +331,7 @@ export default class Agents extends View {
     setAgentOrder(list.map((a) => a.address));
 
     const withKids = (a: AgentInfo, i: number) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = collapsed ? [] : children.get(a.address) ?? [];
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, avatars.get(s.t.address)))];
@@ -314,6 +353,7 @@ export default class Agents extends View {
         .text_size(11)
         .text_color(open ? t.dim : (t[top ?? ""] as Color | undefined) ?? t.dim)
         .cursor_pointer()
+        .tooltip(`${open ? "Replier" : "Déplier"} · ${subs.length} sous-agent${subs.length > 1 ? "s" : ""}`)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => {
           cx.stop_propagation();

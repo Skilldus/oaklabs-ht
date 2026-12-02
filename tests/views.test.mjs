@@ -38,6 +38,7 @@ async function harness() {
   const unavailablePortraits = new Set();
   const portraitRequests = [];
   const spawned = [];
+  let sidebarWidth = null;
   let props = {};
   const program = { name: "Claude Code", agent: true, icon: "mods/program/claude.svg", tint: true };
   const agents = [1, 2].map(index => ({
@@ -65,11 +66,11 @@ async function harness() {
       props: () => props, theme: () => colors, checking: () => false, appHome: () => "/home/test",
       agents: () => agents, terminals: () => terminals, spaces: () => spaces, focused: () => ({ pane: "pane-2" }),
       panes: () => agents.map(agent => ({ ...agent, terminal: agent.address, cwd: "/projects/oaklabs", name: null })),
-      home: () => "/home/test", layout: () => null, window: () => null, settings: () => ({ zoom: 1 }),
+      home: () => "/home/test", layout: () => sidebarWidth === null ? null : { id: "sidebar", size: { px: sidebarWidth } }, window: () => null, settings: () => ({ zoom: 1 }),
       openOverlay: spec => calls.push(["open", spec]),
       shared: key => shared.get(key), setShared: (key, value) => shared.set(key, value),
       setAgentOrder: () => {},
-      exec: async (_command, args) => ({ code: [...unavailableSprites].some(pokemon => args.at(-1).includes(`/${pokemon}.`)) ? 1 : 0 }),
+      exec: async (_command, args) => { calls.push(["exec", _command, args]); return { code: [...unavailableSprites].some(pokemon => args.at(-1).includes(`/${pokemon}.`)) ? 1 : 0 }; },
       closeOverlay: id => calls.push(["close", id]), run: (...args) => calls.push(["run", ...args]),
     },
     sprites: { sprite: pokemon => unavailableSprites.has(pokemon) ? null : `sprites/${pokemon}.gif` },
@@ -112,7 +113,8 @@ async function harness() {
   return { box: new boxModule.namespace.Box(cx), Toast: toastModule.namespace.Toast, Pane: paneModule.namespace.default,
     Tabs: tabsModule.namespace.default, Agents: sidebarModule.namespace.default, AppSettings: settingsModule.namespace.AppSettings,
     Brand: brandModule.namespace.default, Companions: mainModule.namespace.default, shared, calls, cx,
-    unavailableSprites, unavailablePortraits, portraitRequests, spawned,
+    unavailableSprites, unavailablePortraits, portraitRequests, spawned, agents, terminals,
+    setSidebarWidth(value) { sidebarWidth = value; },
     setProps(value) { props = value; },
     setAgentStatus(address, status) { agents.find(agent => agent.address === address).status = status; } };
 }
@@ -244,6 +246,121 @@ test("agent rows keep priority-sized status markers when grouped by space", asyn
     const status = nodes(row).find(node => node.attributes.tooltip?.[0] === "Au repos");
     assert.equal(status?.attributes.h?.[0], 15, `${sort} status height`);
   }
+});
+
+const recordRow = (tree, terminal, id) => find(tree, `sub-record-${JSON.stringify([terminal, id])}`);
+
+test("Claude records show compact states, fold with their count, and focus the real parent", async () => {
+  const { Agents, cx, terminals, shared, calls } = await harness();
+  const taskTitle = "Analyser la structure et les dépendances du projet";
+  terminals[0].records = {
+    first: { app: "claude-code", state: "working", title: ` \n${taskTitle}\t\u0000 ` },
+    second: { app: "claude-code", state: "blocked", title: { invalid: true } },
+    third: { app: "claude-code", state: "idle", title: " \t\n " },
+  };
+  const view = new Agents();
+  view.init({}, cx);
+  for (const sort of ["priority", "grouped"]) {
+    shared.set("agents.sort", sort);
+    const tree = view.render(cx);
+    assert.deepEqual(labels(recordRow(tree, "t1", "first")).slice(0, 2), [taskTitle, "En cours"]);
+    assert.equal(nodes(recordRow(tree, "t1", "first")).find(node => node.content.includes(taskTitle)).attributes.tooltip[0], taskTitle);
+    assert.ok(nodes(recordRow(tree, "t1", "first")).some(node => node.attributes.spin?.[0] === 1800));
+    assert.ok(labels(recordRow(tree, "t1", "second")).includes("Attend ton aide"));
+    assert.ok(labels(recordRow(tree, "t1", "third")).includes("Au repos"));
+    assert.ok(labels(recordRow(tree, "t1", "second")).includes("Sous-agent 2"));
+    assert.ok(labels(recordRow(tree, "t1", "third")).includes("Sous-agent 3"));
+    assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Besoin de toi"));
+    assert.equal(find(tree, "sprite-t1").path, "data/oaklabs-companions/portraits/151.png");
+    recordRow(tree, "t1", "first").attributes.on_click[0]();
+    assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "pane.focus", { terminal: "t1" }]);
+
+    find(tree, "fold-t1").attributes.on_click[0](null, cx);
+    const folded = view.render(cx);
+    assert.ok(!nodes(folded).some(node => node.attributes.id?.[0]?.startsWith("sub-record-")));
+    assert.ok(labels(find(folded, "fold-t1")).includes("3"));
+    assert.equal(find(folded, "fold-t1").attributes.tooltip[0], "Déplier · 3 sous-agents");
+    find(folded, "fold-t1").attributes.on_click[0](null, cx);
+  }
+  assert.ok(!calls.some(call => call[0] === "exec" || call[1] === "terminal.peek"));
+});
+
+test("record removal restores the parent state without awarding a completion or keeping stale rows", async () => {
+  const { Agents, cx, terminals, shared } = await harness();
+  const view = new Agents();
+  view.init({}, cx);
+  view.render(cx);
+  const collection = JSON.stringify(shared.get("oaklabs.companions.v1"));
+  terminals[0].records = { task: { app: "claude-code", state: "working" } };
+  let tree = view.render(cx);
+  assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Quête en cours"));
+  assert.ok(nodes(find(tree, "sec-2")).length);
+  terminals[0].records = {};
+  tree = view.render(cx);
+  assert.ok(!nodes(tree).some(node => node.attributes.id?.[0] === "fold-t1"));
+  assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Au repos"));
+  assert.equal(JSON.stringify(shared.get("oaklabs.companions.v1")), collection);
+});
+
+test("malformed, finished and non-Claude records are ignored; remote record IDs remain display-only", async () => {
+  const { Agents, cx, terminals, agents, calls } = await harness();
+  const view = new Agents();
+  view.init({}, cx);
+  for (const records of [null, "invalid", [], [{ app: "claude-code", state: "working" }], 42]) {
+    terminals[0].records = records;
+    assert.ok(!nodes(view.render(cx)).some(node => node.attributes.id?.[0] === "fold-t1"));
+  }
+  const unsafeId = 'id#x/../../file; $(command)';
+  terminals[0].address = agents[0].address = "remote/t1";
+  terminals[0].records = JSON.parse('{"__proto__":{"app":"claude-code","state":"unknown"}}');
+  Object.assign(terminals[0].records, {
+    nullReport: null, array: [], string: "working", number: 42,
+    missingApp: { state: "working" }, other: { app: "other", state: "working" },
+    unknown: { app: "claude-code", state: "unknown" },
+    malformed: { app: "claude-code", state: {} },
+    done: { app: "claude-code", state: "done" },
+    [unsafeId]: { app: "claude-code", state: "error", title: "$(do not execute)" },
+  });
+  const tree = view.render(cx);
+  const rows = nodes(tree).filter(node => node.attributes.id?.[0]?.startsWith("sub-record-"));
+  assert.equal(rows.length, 1);
+  assert.ok(labels(rows[0]).includes("Attend ton aide"));
+  recordRow(tree, "remote/t1", unsafeId).attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "pane.focus", { terminal: "remote/t1" }]);
+  assert.ok(!calls.some(call => call[0] === "exec"));
+  terminals[0].state = "exited";
+  assert.ok(!nodes(view.render(cx)).some(node => node.attributes.id?.[0]?.startsWith("sub-record-")));
+});
+
+test("the narrow sidebar rolls up subagent activity without drawing child rows", async () => {
+  const { Agents, cx, terminals, setSidebarWidth } = await harness();
+  terminals[0].records = { task: { app: "claude-code", state: "working" } };
+  setSidebarWidth(44);
+  const view = new Agents();
+  view.init({}, cx);
+  const tree = view.render(cx);
+  assert.ok(!nodes(tree).some(node => node.attributes.id?.[0]?.startsWith("sub-")));
+  assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Quête en cours"));
+});
+
+test("terminal children keep their focus and peek actions alongside Claude records", async () => {
+  const { Agents, cx, terminals, calls } = await harness();
+  terminals[1].parent = "t1";
+  terminals[1].records = { task: { app: "claude-code", state: "working" } };
+  terminals.push({ address: "t3", parent: "t1", state: "live", status: "working", name: "Terminal child" });
+  const view = new Agents();
+  view.init({}, cx);
+  const tree = view.render(cx);
+  assert.ok(!nodes(tree).some(node => node.attributes.id?.[0] === "ag-t2"));
+  find(tree, "sub-t2").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "pane.focus", { terminal: "t2" }]);
+  find(tree, "sub-t3").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "terminal.peek", { terminal: "t3" }]);
+  recordRow(tree, "t2", "task").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "pane.focus", { terminal: "t2" }]);
+  // Bad terminal ancestry must not cause unbounded recursion.
+  terminals[0].parent = "t2";
+  assert.doesNotThrow(() => view.render(cx));
 });
 
 test("only the agent sidebar uses PMD portraits and falls back to the existing sprite", async () => {

@@ -50,6 +50,8 @@ declare module "herdr" {
     readonly name?: string | null;
     readonly template?: string | null;
     readonly labels?: Readonly<Record<string, string>>;
+    /** In-process OSC 7501 reports; validate this external data before use. */
+    readonly records?: unknown;
   }
 
   export interface TabInfo { readonly id: string; readonly name: string; readonly named: boolean }
