@@ -210,7 +210,7 @@ test("tab icons show the agent sprite without a milestone badge and keep the pro
   const tree = tabs.render(cx);
   const sprite = find(tree, "tab-sprite-tab-1");
   assert.equal(sprite.path, "data/oaklabs-companions/sprites/151.gif");
-  assert.equal(sprite.attributes.size[0], 20);
+  assert.equal(sprite.attributes.size[0], 24);
   assert.ok(!nodes(find(tree, "tab-tab-1")).some(node => /badge|milestone/.test(node.attributes.id?.[0] ?? "")));
   assert.equal(nodes(find(tree, "tab-tab-2")).find(node => node.kind === "svg")?.path, "mods/program/claude.svg");
 });

@@ -16,7 +16,7 @@
     "raised": "#294F78",
     "hover": "#5BC0F825",
     "selected": "#3A5470",
-    "border": "#536580",
+    "border": "#2E3850",
     "input": "#677C9B",
     "foreground": "#FFF6EE",
     "muted": "#DEE7F2",
@@ -30,6 +30,10 @@
     "blocked": "#FFADB5",
     "done": "#72DB95",
     "idle": "#BECCDD",
-    "unknown": "#BECCDD"
+    "unknown": "#BECCDD",
+    "oak_card": "#272F41",
+    "oak_edge": "#0E1118",
+    "oak_track": "#36425C",
+    "oak_select_edge": "#22344A"
   }
 }

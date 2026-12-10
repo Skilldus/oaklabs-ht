@@ -56,7 +56,7 @@ declare module "herdr" {
 
   export interface TabInfo { readonly id: string; readonly name: string; readonly named: boolean }
 
-  export type Theme = Readonly<Record<"popover" | "dim" | "foreground" | "muted" | "chrome" | "surface" | "raised" | "hover" | "selected" | "border" | "input" | "accent" | Status, Color>> & Readonly<Record<string, Color | undefined>>;
+  export type Theme = Readonly<Record<"popover" | "dim" | "foreground" | "muted" | "chrome" | "surface" | "raised" | "hover" | "selected" | "border" | "input" | "accent" | "solid" | "solid_foreground" | Status, Color>> & Readonly<Record<string, Color | undefined>>;
 
   export function agents(): AgentInfo[];
   export function terminals(): TerminalInfo[];

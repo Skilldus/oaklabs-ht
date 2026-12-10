@@ -15,7 +15,8 @@ const INK = "#14161D";
 const RED = "#D71937";
 const SEAM = "#A60D2C";
 const CREAM = "#FFF6EE";
-const BOX_RADIUS = 16;
+const BOX_RADIUS = 20;
+const DISPLAY = "Baloo 2";
 const COLORS: readonly (readonly [Color, Color])[] = [
   ["#DADBE4", "#696C7B"], ["#FFA08B", "#A84435"], ["#B5C7F8", "#546B9A"], ["#CE9CE6", "#774A92"],
   ["#E9B88C", "#8D5B2D"], ["#D9C28A", "#88743F"], ["#BFDA7B", "#597926"], ["#B7A4E7", "#675392"],
@@ -45,7 +46,7 @@ function status(entry: Entry): MemberStatus {
 
 function pill(kind: MemberStatus) {
   const { label, fill, icon } = STATUS[kind];
-  return h_flex().flex_none().h(26).px(9).gap(6).rounded_full().items_center().bg(fill)
+  return h_flex().flex_none().h(26).px(10).gap(6).rounded_full().items_center().bg(fill).font_semibold()
     .text_color(INK).text_size(12).font_medium()
     .child(svg(`mods/workspace-chrome/${icon}.svg`).size(13)
       .when(kind === "working", el => el.spin(900)))
@@ -53,19 +54,19 @@ function pill(kind: MemberStatus) {
 }
 
 function title(text: string, size: number) {
-  return div().font_semibold().text_size(size).truncate().tooltip(text).child(text);
+  return div().font_family(DISPLAY).font_weight(800).text_size(size).truncate().tooltip(text).child(text);
 }
 
 function progress(xp: number, track: Color, fill: Color) {
   const percent = (xp % LEVEL_XP) / LEVEL_XP * 100;
-  return div().w_full().h(6).rounded_full().overflow_hidden().bg(track)
-    .child(div().h(6).w(`${percent}%`).rounded_full().bg(fill));
+  return div().w_full().h(7).rounded_full().overflow_hidden().bg(track)
+    .child(div().h(7).w(`${percent}%`).rounded_full().bg(fill));
 }
 
 function button(id: string, label: string, t: Theme, onClick: (cx: Context) => void, primary = false) {
-  return h_flex().id(id).h(36).px(12).items_center().rounded(8).border(1)
-    .border_color(primary ? SEAM : t.border).bg(primary ? RED : t.raised)
-    .text_color(primary ? CREAM : t.foreground).text_size(13).font_medium()
+  return h_flex().id(id).h(38).px(14).items_center().rounded(12).border_b(4)
+    .border_color(primary ? SEAM : "#14161D26").bg(primary ? RED : t.raised)
+    .text_color(primary ? CREAM : t.foreground).text_size(13).font_semibold()
     .cursor_pointer().hover(el => el.bg(primary ? SEAM : t.selected)).on_click((_e, cx) => onClick(cx)).child(label);
 }
 
@@ -106,7 +107,8 @@ export class Box {
     const rarity = pokemon.rarity === "mythical" ? "Fabuleux" : "Légendaire";
     const description = `${pokemon.name}${pokemon.rarity ? ` · ${rarity}` : ""}\n${pokemon.description}${pokemon.language === "en" ? "\nDescription du Pokédex en anglais" : ""}`;
     return v_flex().id(`companion-${companion.id}`).relative().h(192).flex_1().min_w(0)
-      .overflow_hidden().rounded(15).border(2).border_color(this.selected === companion.id ? t.accent : stage && stage.level >= 25 ? stage.color : edge)
+      .overflow_hidden().rounded(18).when(this.selected === companion.id, el => el.border(3)).border_b(6)
+      .border_color(this.selected === companion.id ? RED : edge)
       .bg(fill).text_color(INK).cursor_pointer().on_click((_e, event) => this.select(companion.id, event))
       .child(div().absolute().right(-15).bottom(16).size(112).rounded_full().bg("#FFFFFF4A"))
       .child(div().id(`pokedex-sprite-${companion.id}`).absolute().right(10).bottom(45).size(82)
@@ -122,14 +124,14 @@ export class Box {
         .child(div().text_size(12).line_height("17px").truncate().tooltip(companion.space || "Boîte PC").child(companion.space || "Boîte PC"))
         .child(h_flex().mt(3).child(pill(status(entry)))))
       .when(pokemon.rarity !== null, el => el.child(div().id(`rarity-${companion.id}`)
-        .absolute().right(10).top(12).h(24).px(7).rounded_full().bg(pokemon.rarity === "mythical" ? "#FFE0F4" : "#FFE38B")
+        .absolute().right(10).top(12).h(24).px(7).rounded_full().border_b(3).border_color("#14161D26").bg(pokemon.rarity === "mythical" ? "#FFE0F4" : "#FFE38B")
         .flex().items_center().justify_center().text_size(11).font_semibold().text_color(INK).tooltip(rarity)
         .child(`${pokemon.rarity === "mythical" ? "✦" : "★"} ${rarity}`)))
       .child(v_flex().gap(6).px(16).pb(14)
         .child(h_flex().justify_between().text_size(12).font_medium()
           .child(div().flex_1().min_w(0).truncate().tooltip(stage?.label ?? "").child(`Niv. ${level(companion.xp)}${stage ? ` · ${stage.label}` : ""}`))
           .child(div().flex_none().child(`${companion.xp % LEVEL_XP} / ${LEVEL_XP} XP`)))
-        .child(progress(companion.xp, "#14161D32", stage?.color ?? "#302247")));
+        .child(progress(companion.xp, "#FFFFFF66", edge)));
   }
 
   private openPane(entry: Entry) {
@@ -153,22 +155,27 @@ export class Box {
     cx.notify();
   }
 
-  private detail(entry: Entry, t: Theme, target?: LiveAgent) {
+  private detail(entry: Entry, t: Theme, cx: Context, target?: LiveAgent) {
     const { companion } = entry;
     const pokemon = species(companion.pokemon);
     const stage = milestone(companion.xp);
     const location = companion.program && companion.space ? `${companion.program} · ${companion.space}` : "Boîte PC";
-    return v_flex().flex_none().gap(12).pt(16).border_t(1).border_color(t.border)
-      .child((this.width < 480 ? v_flex() : h_flex()).gap(12).items_center()
-        .child(v_flex().flex_1().min_w(0).gap(4).child(title(pokemon.name, 20))
+    const [fill, edge] = COLORS[pokemon.type - 1] ?? ["#DADBE4", "#696C7B"];
+    const path = sprite(companion.pokemon, cx);
+    return v_flex().flex_none().gap(10).p(16).rounded(18).bg(t.oak_card as Color | undefined ?? t.popover)
+      .border_b(5).border_color(t.oak_edge as Color | undefined ?? t.border)
+      .child((this.width < 480 ? v_flex() : h_flex()).gap(14).items_center()
+        .child(div().size(56).flex_none().rounded(16).bg(fill).border_b(4).border_color(edge).flex().items_center().justify_center()
+          .child(path ? image(path).size(46) : div()))
+        .child(v_flex().flex_1().min_w(0).gap(2).child(title(pokemon.name, 22))
           .child(div().text_size(12).text_color(t.muted).truncate().tooltip(location).child(location)))
         .child(pill(status(entry))))
       .child(h_flex().justify_between().text_size(12).font_medium().text_color(t.muted)
         .child(div().flex_1().min_w(0).truncate().tooltip(stage?.label ?? "").child(`Niv. ${level(companion.xp)}${stage ? ` · ${stage.label}` : ""}`))
         .child(div().flex_none().child(`${companion.xp % LEVEL_XP} / ${LEVEL_XP} XP`)))
-      .child(progress(companion.xp, t.chrome, stage?.color ?? t.accent))
+      .child(progress(companion.xp, t.oak_track as Color | undefined ?? t.border, edge))
       .child((this.width < 480 ? v_flex() : h_flex()).gap(8)
-        .when(Boolean(entry.target), el => el.child(button("focus-agent", "Voir le volet", t, () => this.openPane(entry))))
+        .when(Boolean(entry.target), el => el.child(button("focus-agent", "Voir le volet", t, () => this.openPane(entry), true)))
         .when(!entry.target && target !== undefined, el => el.child(button("associate-agent", "Associer au volet", t, event => this.associate(companion, event), true))))
       .when(!entry.target && !target && !this.feedback, el => el.child(div().text_size(12).text_color(t.muted).child("Sélectionne un volet d’agent pour y associer ce compagnon.")))
       .when(Boolean(this.feedback), el => el.child(div().text_size(12).text_color(t.foreground).child(this.feedback)));
@@ -200,8 +207,8 @@ export class Box {
       this.feedback = "";
       event.notify();
     }, this.tab === id);
-    return v_flex().id("oaklabs-box").track_focus(this.focus).size_full().min_h(0).overflow_hidden()
-      .rounded(BOX_RADIUS).border(1).border_color(t.border).bg(t.surface).text_color(t.foreground)
+    return v_flex().id("oaklabs-box").track_focus(this.focus).size_full().min_h(0).overflow_hidden().font_family("Nunito")
+      .rounded(BOX_RADIUS).border_b(6).border_color(SEAM).bg(t.surface).text_color(t.foreground)
       .on_key_down((event, context) => {
         if (!selected) return;
         if (event.key === "enter") {
@@ -223,10 +230,10 @@ export class Box {
         this.width = width;
         event.notify();
       })
-      .child(h_flex().h(88).flex_none().px(24).items_center().rounded_t(BOX_RADIUS - 1)
-        .bg(RED).text_color(CREAM)
-        .child(v_flex().flex_1().gap(5).child(title("Boîte PC", 26)).child(div().text_size(13).child("Les compagnons de tes agents")))
-        .child(div().id("box-close").size(32).rounded(8).bg(SEAM).flex().items_center().justify_center()
+      .child(h_flex().h(92).flex_none().px(24).items_center().rounded_t(BOX_RADIUS - 1)
+        .bg(RED).border_b(4).border_color(SEAM).text_color(CREAM)
+        .child(v_flex().flex_1().gap(0).child(title("Boîte PC", 32)).child(div().text_size(14).font_semibold().child("Les compagnons de tes agents")))
+        .child(div().id("box-close").size(38).rounded(12).bg(SEAM).flex().items_center().justify_center()
           .cursor_pointer().tooltip("Fermer la Boîte PC").on_click(() => this.close()).child(svg("mods/pane/close.svg").size(14))))
       .child(v_flex().flex_1().min_h(0).gap(16).p(20)
         .child(h_flex().flex_none().gap(8).child(tab("all", `Tous · ${entries.length}`))
@@ -235,6 +242,6 @@ export class Box {
           .when(!rows.length, el => el.child(div().p(8).text_size(12).text_color(t.muted)
             .child(this.tab === "reserve" ? "Les anciens compagnons t’attendent ici." : "Un Pokémon rejoint la boîte quand un agent démarre dans un volet.")))
           .children(rows))
-        .children(selected ? [this.detail(selected, t, activeTarget(targets))] : []));
+        .children(selected ? [this.detail(selected, t, cx, activeTarget(targets))] : []));
   }
 }

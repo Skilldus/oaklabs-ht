@@ -27,6 +27,7 @@ declare module "gpui-kit" {
     children(children: Iterable<NativeElement | string>): this;
     flex(): this;
     flex_1(): this;
+    flex_initial(): this;
     flex_none(): this;
     cursor_pointer(): this;
     font_bold(): this;
@@ -69,6 +70,7 @@ declare module "gpui-kit" {
     rounded(value: Length): this;
     rounded_b(value: Length): this;
     rounded_bl(value: Length): this;
+    rounded_br(value: Length): this;
     rounded_full(): this;
     rounded_t(value: Length): this;
     shadow_sm(): this;

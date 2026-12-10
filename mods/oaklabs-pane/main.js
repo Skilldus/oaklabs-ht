@@ -9,6 +9,9 @@ const STATUS_COLORS = {
     blocked: "#FF7043",
     done: "#52C07A",
 };
+// Darker shade under each header color (candy edge).
+const EDGE = { "#FFD23F": "#E0AE14", "#FF7043": "#D4502A", "#52C07A": "#2E9A57", "#5BC0F8": "#2E9AD6", "#D9EDFF": "#9FC9F0" };
+const DISPLAY = "Baloo 2";
 function paneCompanion(pane) {
     const panes = shared("oaklabs.companions.panes");
     const companion = panes?.[pane];
@@ -56,8 +59,8 @@ export default class Pane extends View {
     button(id, icon, command, args) {
         return div()
             .id(id)
-            .size(24).flex_none().flex().items_center().justify_center()
-            .rounded(6).cursor_pointer()
+            .size(32).flex_none().flex().items_center().justify_center()
+            .rounded(11).cursor_pointer()
             .tooltip(icon === "split-right" ? "Scinder à droite" : icon === "split-down" ? "Scinder en dessous" : icon === "close" ? "Fermer le volet" : "Agrandir ou restaurer le volet")
             .text_color(INK)
             .hover((s) => s.bg("#FFFFFF59"))
@@ -65,7 +68,7 @@ export default class Pane extends View {
             cx.stop_propagation();
             run(command, args);
         })
-            .child(svg(`mods/pane/${icon}.svg`).size(13));
+            .child(svg(`mods/pane/${icon}.svg`).size(15));
     }
     render() {
         const t = theme();
@@ -74,7 +77,9 @@ export default class Pane extends View {
             return div();
         const name = p.name || ((p.program?.agent || p.program?.shell) && p.program.name) || p.title || p.program?.name || "shell";
         const companion = p.status ? paneCompanion(p.pane) : null;
-        const pic = companion?.path ? image(companion.path).id(`pane-sprite-${p.pane}`).size(this.width < 280 ? 22 : 30).flex_none() : icon(p.program, 16, INK);
+        const inner = companion?.path ? image(companion.path).id(`pane-sprite-${p.pane}`).size(this.width < 280 ? 22 : 38).flex_none() : icon(p.program, 20, INK);
+        // The portrait sits in a soft tile.
+        const pic = inner ? div().size(this.width < 280 ? 28 : 50).flex_none().rounded(12).bg("#FFFFFF66").flex().items_center().justify_center().child(inner) : null;
         const st = p.status;
         const statusColor = st ? STATUS_COLORS[st] : undefined;
         const restColor = t.oak_pane_rest;
@@ -90,13 +95,13 @@ export default class Pane extends View {
             .size_full()
             .relative()
             .overflow_hidden()
-            .px(tight ? 8 : 14)
+            .px(tight ? 8 : 18)
             .gap(tight ? 6 : 10)
             .items_center()
             .bg(color)
-            .when(bottom, el => el.rounded_b(radius).border_t(1))
-            .when(!bottom, el => el.rounded_t(radius).border_b(1))
-            .border_color("#14161D26")
+            .when(bottom, el => el.rounded_b(radius).border_t(4))
+            .when(!bottom, el => el.rounded_t(radius).border_b(4))
+            .border_color(EDGE[color] ?? "#14161D33")
             .text_size(13)
             .on_size_change(({ width }, cx) => {
             if (this.width !== width) {
@@ -106,17 +111,17 @@ export default class Pane extends View {
         })
             .on_click(() => run("pane.focus", { pane }))
             .children(pic ? [pic] : [])
-            .child(v_flex().h(42).flex_1().min_w(0).gap(4).text_color(INK)
-            .child(h_flex().h(22).flex_none().gap(8).items_center()
-            .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(14).line_height("18px").tooltip(name).child(name))
-            .when(companion !== null && !compact, el => el.child(div().flex_none().px(6).py(2).rounded(5).bg("#FFFFFF59")
-            .font_medium().text_size(11).child(`Niv. ${companion?.level}`))))
-            .child(div().h(16).flex_none().truncate().text_size(12).line_height("16px").tooltip(folder(p.cwd)).child(folder(p.cwd))))
+            .child(v_flex().h(52).flex_1().min_w(0).gap(2).justify_center().text_color(INK)
+            .child(h_flex().h(28).flex_none().gap(8).items_center()
+            .child(div().flex_initial().min_w(0).truncate().font_family(DISPLAY).font_weight(800).text_size(22).line_height("28px").tooltip(name).child(name)))
+            .child(div().h(18).flex_none().truncate().font_family("Consolas").text_size(12.5).line_height("18px").tooltip(folder(p.cwd)).child(folder(p.cwd))))
+            .when(companion !== null && !compact, el => el.child(div().flex_none().px(10).py(3).rounded(10).bg("#FFFFFF")
+            .font_family(DISPLAY).font_weight(800).text_size(13).line_height("17px").text_color("#D71937").child(`Niv. ${companion?.level}`)))
             .when(st === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(INK).spin(900)))
             .when(st === "blocked", el => el.child(div().id(`pane-attention-${pane}`).size(18).flex_none().rounded_full().bg("#FFFFFF59")
             .flex().items_center().justify_center().text_size(12).font_semibold().text_color(INK).tooltip("Attend ton aide").child("!")))
             .when(st === "done", el => el.child(div().size(7).flex_none().rounded(4).bg(INK)))
-            .child(h_flex().flex_none().gap(2).items_center()
+            .child(h_flex().flex_none().gap(2).p(4).rounded(15).bg("#FFFFFF8C").items_center()
             .when(!compact, el => el
             .child(this.button(`ph-r-${pane}`, "split-right", "pane.split", { direction: "right", pane }))
             .child(this.button(`ph-d-${pane}`, "split-down", "pane.split", { direction: "down", pane })))

@@ -168,10 +168,10 @@ export default class Tabs extends View {
             const program = lead?.program;
             const picture = companionSprite(lead, cx);
             const name = label(c, lead);
-            return h_flex().id(`tab-${c.id}`).h(40).px(11).gap(8).rounded(10).items_center().flex_none().text_size(13).font_medium()
+            return h_flex().id(`tab-${c.id}`).h(46).pl(7).pr(15).gap(8).rounded(13).items_center().flex_none().text_size(13).font_semibold()
                 // A rename or status dot on this or an earlier tab can push the active one out.
                 .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-                .border(1).border_color(c.active ? t.solid : t.border).bg(c.active ? t.solid : t.surface).text_color(c.active ? t.solid_foreground : t.muted)
+                .border_b(4).border_color(c.active ? "#A60D2C" : "#14161D1A").bg(c.active ? t.solid : t.popover).text_color(c.active ? t.solid_foreground : t.foreground)
                 .hover(s => s.bg(c.active ? t.solid : t.hover))
                 .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2)
                 run("tab.rename", { id: c.id }); })
@@ -184,9 +184,9 @@ export default class Tabs extends View {
                     run("tab.select", { id: c.id });
             })
                 .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
-                .when(Boolean(picture), el => el.child(div().size(26).flex_none().rounded_full().bg(t.chrome).flex().items_center().justify_center()
-                .child(image(picture).id(`tab-sprite-${c.id}`).size(20).flex_none())))
-                .when(!picture && Boolean(program?.icon), el => el.child(div().size(26).flex_none().rounded_full().bg(c.active ? t.chrome : t.selected).flex().items_center().justify_center()
+                .when(Boolean(picture), el => el.child(div().size(32).flex_none().rounded(10).bg(c.active ? "#FFD23F" : t.chrome).flex().items_center().justify_center()
+                .child(image(picture).id(`tab-sprite-${c.id}`).size(24).flex_none())))
+                .when(!picture && Boolean(program?.icon), el => el.child(div().size(32).flex_none().rounded(10).bg(c.active ? "#FFD23F" : t.selected).flex().items_center().justify_center()
                 .child(program.tint ? svg(program.icon).size(14).text_color(t.foreground) : image(program.icon).size(14))))
                 .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
                 .when(c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(c.active ? t.solid_foreground : t.working).spin(900)))
@@ -203,8 +203,8 @@ export default class Tabs extends View {
         this.syncPanel(space, panel, body, enabled);
         const panelButton = (id, label, icon) => {
             const on = panel && !panel.hidden && body?.active === id;
-            return h_flex().id(`panel-${id}`).h(32).px(10).gap(8).flex_none().items_center().rounded(8)
-                .text_size(13).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
+            return h_flex().id(`panel-${id}`).h(42).px(14).gap(8).flex_none().items_center().rounded(12)
+                .text_size(13).font_semibold().border_b(3).border_color("#14161D1A").bg(on ? t.selected : t.popover).text_color(on ? t.foreground : t.muted)
                 .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
                 .on_click(() => {
                 if (on)
@@ -215,8 +215,8 @@ export default class Tabs extends View {
                 }
             }).child(svg(icon).size(14)).child(label);
         };
-        return h_flex().size_full().min_w(0).px(16).pl(Math.max(16, lightsPadding)).gap(8).items_center().bg(t.chrome)
-            .border_b(2).border_color(t.solid)
+        return h_flex().size_full().min_w(0).px(16).pl(Math.max(16, lightsPadding)).pt(12).gap(8).items_center().bg(t.chrome).font_family("Nunito")
+            .border_b(0)
             .on_mouse_up("left", () => { this.pressed = null; })
             .on_scroll_wheel(e => this.wheel(e))
             .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(6).overflow_x_scrollbar().track_scroll(this.scroll)

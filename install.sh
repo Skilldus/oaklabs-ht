@@ -46,7 +46,7 @@ if [ -f "$repo/sounds/chatot.mp3" ]; then
     cp "$repo/sounds/chatot.mp3" "$config/sounds/chatot.mp3"
 fi
 cp "$repo/themes/Mewltiplex-Clair.json" "$repo/themes/Mewltiplex-Sombre.json" "$config/themes/"
-for mod in oaklabs-brand oaklabs-pane oaklabs-companions oaklabs-spaces oaklabs-tabs; do
+for mod in oaklabs-brand oaklabs-pane oaklabs-companions oaklabs-spaces oaklabs-tabs oaklabs-status; do
     cp -R "$repo/mods/$mod" "$config/mods/"
     "$app" check "$config/mods/$mod"
 done
