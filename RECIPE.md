@@ -25,6 +25,7 @@ The sprites come from a pinned revision of the [PokéAPI sprites repository](htt
 - `layouts/Mewltiplex.json` defines the window. Its installed name remains **Mewltiplex**.
 - `themes/` contains the light and dark palettes.
 - `mods/` contains the six mods used by the layout; `src/` holds their editable sources.
+- `mods/oaklabs-brand/fonts/` holds Baloo 2 (titles) and Nunito (text). Herdr loads the fonts in a mod's `fonts/` folder at start and on the next look change, so the install scripts bring them with the mods: nothing to install system-wide.
 - `preview.png` shows the layout with fictional data. `preview-paper.png` and `preview-box.png` show the alternate appearance and PC Box.
 
 Use Herdr App 0.1.16 or later. The mods download sprites over HTTPS and run local commands to verify their hashes, manage the cache and read Git or machine information for the spaces list. Installation instructions for Windows, macOS and Linux are in the [README](README.md).
