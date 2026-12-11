@@ -1,7 +1,7 @@
 // Adapted from Herdr's Agents mod (Apache-2.0, see NOTICE).
 
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 
 import type { Color, Context } from "gpui-kit";
@@ -127,10 +127,16 @@ export default class Agents extends View {
   declare private hovered: string | null | undefined;
   declare private milestoneRanks: Map<number, number>;
   declare private celebratingUntil: Map<number, number>;
+  declare private listScroll: ScrollHandle;
+  declare private thumbKey: string;
 
   override init(_props: unknown, cx: Context) {
     if (agentProps().sortMenu) return;
     this.folded = new Set();
+    // The list draws its own Pop scrollbar: redraw it when the scroll position moves.
+    this.listScroll = ScrollHandle.new();
+    this.thumbKey = "";
+    cx.timer.every(80, (cx) => { if (this.scrollKey() !== this.thumbKey) cx.notify(); });
     // Each agent's last state and when it changed (ms), kept across restarts.
     try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
     if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
@@ -252,25 +258,48 @@ export default class Agents extends View {
     const on = k.address === shown;
     return h_flex()
       .id(`sub-${k.address}`)
-      .pl(39)
-      .pr(8)
-      .rounded(8)
-      .h(26)
+      .ml(58)
+      .mr(8)
+      .my(2)
+      .px(10)
+      .rounded(10)
+      .h(28)
       .flex_none()
       .gap(0)
       .items_center()
       .text_size(12.5)
-      .when(on, (el) => el.bg(t.raised))
+      // Pop: a sub-agent is a yellow-orange chip.
+      .font_weight(800)
+      .bg("#FFE38B")
+      .border_b(2)
+      .border_color("#E0B419")
+      .when(on, (el) => el.bg("#FFD23F"))
       .hover((s) => s.bg(t.hover))
       .on_click(() => (s.recordOwner ? run("pane.focus", { terminal: s.recordOwner })
         : this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
-      .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
-        .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
-        .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
+      .child(div().mr(6).text_color("#6B4A05").child(s.lines.length > 1 ? "  ".repeat(s.lines.length - 1) + "↳" : "↳"))
       .children(pic ? [div().mr(8).child(pic)] : [])
-      .child(div().flex_1().min_w(0).truncate().tooltip(name).text_color(on ? t.foreground : t.muted).child(name))
+      .child(div().flex_1().min_w(0).truncate().tooltip(name).text_color("#6B4A05").child(name))
       .when(Boolean(s.recordOwner), el => el.child(div().flex_none().mr(6).text_size(11).text_color(t.dim).child(SUB_STATUS[st ?? ""] ?? "")))
       .child(this.status({ status: st }, true));
+  }
+
+  private scrollKey() {
+    const s = this.listScroll;
+    return `${Math.round(s.offset().y)}/${Math.round(s.viewport_size().height)}/${Math.round(s.content_size().height)}`;
+  }
+
+  // Always-visible scrollbar in the theme's colors: a thin track and a discreet thumb (the theme's dim color, translucent).
+  private scrollbar(t: Theme) {
+    this.thumbKey = this.scrollKey();
+    const view = this.listScroll.viewport_size().height;
+    const content = this.listScroll.content_size().height;
+    const track = div().absolute().top(4).bottom(4).right(2).w(4).rounded_full().bg((t.oak_track as Color | undefined) ?? t.border);
+    if (view <= 0 || content <= view + 1) return track;
+    const span = view - 8;
+    const height = Math.max(24, span * view / content);
+    const top = (span - height) * Math.min(1, this.listScroll.offset().y / (content - view));
+    return track.child(div().absolute().left(0).w(4).top(top).h(height).rounded_full().bg(`${t.dim.slice(0, 7)}59` as Color));
   }
 
   private status(a: { status?: string | null }, compact = false) {
@@ -568,7 +597,9 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(22).text_size(13).text_color(t.dim).child("Les agents apparaissent ici lorsqu’ils signalent leur état.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 12).gap(4).overflow_y_scrollbar().mode("always").children(rows))
+      .child(v_flex().relative().flex_1().min_h(0)
+        .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 12).gap(4).overflow_y_scroll().track_scroll(this.listScroll).children(rows))
+        .when(!collapsed, (el) => el.child(this.scrollbar(t))))
       .when(collapsed, (el) =>
         el.child(
           h_flex()

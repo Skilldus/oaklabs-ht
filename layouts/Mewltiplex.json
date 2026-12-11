@@ -118,21 +118,22 @@
             {
               "id": "main",
               "type": "block",
+              "radius": 22,
+              "shadow": "md",
               "content": {
                 "tab": "active",
                 "pane": {
                   "gap": 12,
                   "radius": 22,
-                  "shadow": "2xl",
                   "background": "background",
                   "lone": true,
                   "border": {
-                    "width": 1,
+                    "width": 0,
                     "color": "border"
                   },
                   "focus": {
-                    "width": 1,
-                    "color": "ring"
+                    "width": 0,
+                    "color": "border"
                   },
                   "header": {
                     "content": {
