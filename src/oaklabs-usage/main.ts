@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import type { Context } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { appHome, checking, exec, theme } from "herdr";
@@ -28,8 +28,10 @@ function expired(value: Quota, now: number, observedAt: number, windowMs: number
 
 function card(provider: Provider, reading: Reading, now: number) {
   const t = theme();
-  const card = v_flex().flex_none().p(16).gap(8).rounded(12).border(1).border_color(t.border).bg(t.surface)
-    .child(div().text_size(16).font_semibold().child(provider === "claude" ? "Claude Code" : "Codex"));
+  const card = v_flex().flex_none().p(16).gap(9).rounded(16).border_b(4)
+    .border_color(t.oak_edge ?? t.border).bg(t.oak_card ?? t.popover)
+    .child(div().font_family("Baloo 2").font_weight(800).text_size(20)
+      .child(provider === "claude" ? "Claude Code" : "Codex"));
   const muted = (text: string) => div().text_size(12).text_color(t.muted).child(text);
   if (typeof reading === "string") {
     const message = reading === "loading" ? "Lecture des quotas…"
@@ -44,9 +46,10 @@ function card(provider: Provider, reading: Reading, now: number) {
   if (sessionActive) {
     const color = session.used >= 90 ? t.blocked : session.used >= 75 ? t.working : t.done;
     card.child(h_flex().items_center().gap(6)
-      .child(div().text_size(30).font_bold().child(`${session.used} %`)).child(muted("utilisés")))
-      .child(div().w_full().h(7).rounded_full().overflow_hidden().bg(t.border)
-        .child(div().w(`${session.used}%`).h(7).bg(color)))
+      .child(div().font_family("Baloo 2").font_weight(800).text_size(32).child(`${session.used} %`))
+      .child(muted("utilisés")))
+      .child(div().w_full().h(9).rounded_full().overflow_hidden().bg(t.oak_track ?? t.border)
+        .child(div().w(`${session.used}%`).h(9).rounded_full().bg(color)))
       .child(div().text_size(14).font_medium().child(session.resetMs
         ? `Reset dans ${countdown(session.resetMs - now)}` : "Heure de reset indisponible"));
   } else {
@@ -55,7 +58,7 @@ function card(provider: Provider, reading: Reading, now: number) {
   const weekly = week && !expired(week, now, observedAt, 7 * 86400_000)
     ? `${week.used} %${week.resetMs ? ` · reset dans ${countdown(week.resetMs - now)}` : ""}`
     : week ? "relevé expiré" : "indisponible";
-  return card.child(div().h(1).mt(4).bg(t.border))
+  return card.child(div().h(1).mt(4).bg(t.oak_track ?? t.border))
     .child(muted(`Semaine · ${weekly}`))
     .child(div().text_size(11).text_color(t.dim).child(`${reading.saved ? "Relevé local" : "Relevé"} du ${measured(observedAt)}`));
 }
@@ -92,9 +95,13 @@ export default class Usage extends View {
   override render() {
     const t = theme();
     const now = Date.now();
-    return v_flex().size_full().min_h(0).bg(t.chrome).border(1).border_color(t.border).text_color(t.foreground)
-      .child(h_flex().h(56).flex_none().px(16).gap(8).items_center().border_b(1).border_color(t.border)
-        .child(div().flex_1().font_bold().text_size(18).child("Consommation")))
+    return v_flex().size_full().min_h(0).overflow_hidden().rounded(20).bg(t.surface)
+      .text_color(t.foreground).font_family("Nunito")
+      .child(h_flex().h(60).flex_none().px(16).gap(10).items_center().bg(t.chrome)
+        .child(div().size(34).flex_none().flex().items_center().justify_center().rounded(11)
+          .border_b(3).border_color(t.oak_select_edge ?? t.border).bg(t.selected)
+          .child(svg("mods/oaklabs-tabs/usage.svg").size(18)))
+        .child(div().flex_1().font_family("Baloo 2").font_weight(800).text_size(21).child("Consommation")))
       .child(v_flex().id("usage-cards").flex_1().min_h(0).overflow_y_scrollbar().p(12).gap(12)
         .child(card("claude", this.readings.claude, now))
         .child(card("codex", this.readings.codex, now)));

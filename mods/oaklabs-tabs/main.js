@@ -201,6 +201,7 @@ export default class Tabs extends View {
         const panel = find(root, "panel"), body = find(root, "panel-body");
         const enabled = shared("workspace.panels") ?? ["files", "changes"];
         this.syncPanel(space, panel, body, [...enabled, "usage-panel"]);
+        const usageOpen = panel && !panel.hidden && body?.active === "usage-panel";
         const panelButton = (id, label, icon) => {
             const on = panel && !panel.hidden && body?.active === id;
             return h_flex().id(`panel-${id}`).h(42).px(14).gap(8).flex_none().items_center().rounded(12)
@@ -226,7 +227,11 @@ export default class Tabs extends View {
         } })
             .children(shown.map(item)))
             .child(button("tab-new", svg("mods/workspace-chrome/plus.svg").size(16), () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
-            .child(button("usage", svg("mods/oaklabs-tabs/usage.svg").size(18), () => {
+            .child(h_flex().id("usage").h(42).w(42).flex_none().items_center().justify_center().rounded(12)
+            .border_b(3).border_color(usageOpen ? t.oak_select_edge ?? t.border : "#14161D1A")
+            .bg(usageOpen ? t.selected : t.popover).text_color(usageOpen ? t.foreground : t.muted)
+            .hover(s => s.bg(t.hover).text_color(t.foreground)).on_mouse_down("left", stop)
+            .on_click(() => {
             if (panel && !panel.hidden && body?.active === "usage-panel")
                 run("layout.hide", { id: "panel" });
             else {
@@ -234,7 +239,8 @@ export default class Tabs extends View {
                 run("layout.show", { id: "panel" });
             }
         })
-            .cursor_pointer().tooltip("Consommation de Claude Code et Codex"))
+            .cursor_pointer().tooltip("Consommation de Claude Code et Codex")
+            .child(svg("mods/oaklabs-tabs/usage.svg").size(18)))
             .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
             .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
             .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/oaklabs-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
