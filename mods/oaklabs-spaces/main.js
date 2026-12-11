@@ -99,6 +99,27 @@ export default class Spaces extends View {
         cx.timer.every(15000, cx => this.refreshMachines(cx));
         // Refresh only when the refs could have changed (see `due`).
         cx.timer.every(250, (cx) => this.checkNew(cx));
+        // The list draws its own Pop scrollbar: redraw it when the scroll position moves.
+        this.thumbKey = "";
+        cx.timer.every(80, (cx) => { if (this.scrollKey() !== this.thumbKey)
+            cx.notify(); });
+    }
+    scrollKey() {
+        const s = this.scroll;
+        return `${Math.round(s.offset().y)}/${Math.round(s.viewport_size().height)}/${Math.round(s.content_size().height)}`;
+    }
+    // Always-visible scrollbar in the theme's colors: a thin track and a discreet thumb (the theme's dim color, translucent).
+    scrollbar(t) {
+        this.thumbKey = this.scrollKey();
+        const view = this.scroll.viewport_size().height;
+        const content = this.scroll.content_size().height;
+        const track = div().absolute().top(4).bottom(4).right(2).w(4).rounded_full().bg(t.oak_track ?? t.border);
+        if (view <= 0 || content <= view + 1)
+            return track;
+        const span = view - 8;
+        const height = Math.max(24, span * view / content);
+        const top = (span - height) * Math.min(1, this.scroll.offset().y / (content - view));
+        return track.child(div().absolute().left(0).w(4).top(top).h(height).rounded_full().bg(`${t.dim.slice(0, 7)}59`));
     }
     checkNew(cx) {
         const now = Date.now();
@@ -498,8 +519,8 @@ export default class Spaces extends View {
             .h(rowHeight({ tree }))
             .flex_none()
             .justify_center()
-            .rounded(8)
-            .when(on, (el) => el.bg(t.selected))
+            .rounded(12)
+            .when(on, (el) => el.bg(t.selected).border_b(3).border_color(t.oak_select_edge ?? t.border))
             .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
             .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
             .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(div().absolute().left(0).right(0).h(2).bg(t.accent)
@@ -536,8 +557,8 @@ export default class Spaces extends View {
             .gap(11)
             .items_center()
             .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-            .when(!tree, el => el.child(h_flex().size(24).flex_none().rounded(7).bg(fill).items_center().justify_center().text_size(12).font_semibold().text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
-            .child(div().flex_initial().min_w(SIDE_MIN).truncate().font_medium().text_size(14).text_color(t.foreground).tooltip(w.name).child(w.name))
+            .when(!tree, el => el.child(h_flex().size(28).flex_none().rounded(9).bg(fill).border_b(3).border_color("#14161D33").items_center().justify_center().font_family("Baloo 2").font_weight(800).text_size(14).text_color("#ffffff").child([...w.name][0]?.toUpperCase() ?? "?")))
+            .child(div().flex_initial().min_w(SIDE_MIN).truncate().font_semibold().text_size(14).text_color(t.foreground).tooltip(w.name).child(w.name))
             .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()));
     }
     compact({ w, i }, t) {
@@ -581,19 +602,21 @@ export default class Spaces extends View {
             if (this.activeAt >= 0)
                 this.scroll.scroll_to_item(this.activeAt);
         }
-        return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
-            .child(h_flex().h(48).flex_none().pl(22).pr(16).items_center().justify_between().text_size(15).font_semibold().text_color(t.dim)
+        return v_flex().size_full().min_h(0).bg(t.chrome).font_family("Nunito").text_size(13)
+            .child(h_flex().h(48).flex_none().pl(22).pr(16).items_center().justify_between().font_family("Baloo 2").font_weight(800).text_size(19).text_color(t.foreground)
             .when(collapsed, el => el.pl(0).pr(0).justify_center())
             .when(!collapsed, el => el.child("Espaces"))
-            .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(6).hover(s => s.bg(t.hover).text_color(t.foreground))
+            .child(div().id("space-new").size(30).flex_none().flex().items_center().justify_center().rounded(10).bg("#FFD8AD").border_b(3).border_color("#E9A766").text_color("#8A3B00").hover(s => s.bg("#FFCB94"))
             .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(14))))
-            .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 12).pb(12).gap(4).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+            .child(v_flex().relative().flex_1().min_h(0)
+            .child(v_flex().id("space-list").flex_1().min_h(0).px(collapsed ? 0 : 12).pb(12).gap(4).overflow_y_scroll().track_scroll(this.scroll)
             // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
             .on_size_change((_size, cx) => { if (this.activeAt >= 0) {
             this.scroll.scroll_to_item(this.activeAt);
             cx.notify();
         } })
             .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-            .children(list));
+            .children(list))
+            .when(!collapsed, el => el.child(this.scrollbar(t))));
     }
 }

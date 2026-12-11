@@ -56,7 +56,12 @@ async function harness() {
   shared.set("oaklabs.companions.v1", { nextId: 20, companions, completedTurns: {} });
   const colors = Object.fromEntries(["popover", "foreground", "muted", "border", "surface", "raised", "accent",
     "selected", "hover", "working", "blocked", "idle", "done"].map(key => [key, "#334455"]));
-  const scroll = { scroll_to_item(index) { calls.push(["scroll", index]); } };
+  const scroll = {
+    scroll_to_item(index) { calls.push(["scroll", index]); },
+    offset: () => ({ x: 0, y: 0 }),
+    content_size: () => ({ width: 0, height: 0 }),
+    viewport_size: () => ({ width: 0, height: 0 }),
+  };
   const cx = { focus_handle: () => ({ focus() {} }), notify() {}, timer: { every() {} }, write_to_clipboard(text) { calls.push(["clipboard", text]); }, stop_propagation() {},
     spawn(work) { spawned.push(work({ notify() {} })); } };
   const mocks = {
@@ -210,7 +215,7 @@ test("tab icons show the agent sprite without a milestone badge and keep the pro
   const tree = tabs.render(cx);
   const sprite = find(tree, "tab-sprite-tab-1");
   assert.equal(sprite.path, "data/oaklabs-companions/sprites/151.gif");
-  assert.equal(sprite.attributes.size[0], 20);
+  assert.equal(sprite.attributes.size[0], 24);
   assert.ok(!nodes(find(tree, "tab-tab-1")).some(node => /badge|milestone/.test(node.attributes.id?.[0] ?? "")));
   assert.equal(nodes(find(tree, "tab-tab-2")).find(node => node.kind === "svg")?.path, "mods/program/claude.svg");
 });
@@ -263,7 +268,7 @@ test("Claude records show compact states, fold with their count, and focus the r
   for (const sort of ["priority", "grouped"]) {
     shared.set("agents.sort", sort);
     const tree = view.render(cx);
-    assert.deepEqual(labels(recordRow(tree, "t1", "first")).slice(0, 2), [taskTitle, "En cours"]);
+    assert.deepEqual(labels(recordRow(tree, "t1", "first")).slice(0, 3), ["↳", taskTitle, "En cours"]);
     assert.equal(nodes(recordRow(tree, "t1", "first")).find(node => node.content.includes(taskTitle)).attributes.tooltip[0], taskTitle);
     assert.ok(nodes(recordRow(tree, "t1", "first")).some(node => node.attributes.spin?.[0] === 1800));
     assert.ok(labels(recordRow(tree, "t1", "second")).includes("Attend ton aide"));

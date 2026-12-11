@@ -1,6 +1,6 @@
 // Adapted from Herdr's Agents mod (Apache-2.0, see NOTICE).
 import { View, div, image, svg } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
 import { species } from "./catalog.js";
 import { liveAgents, refreshCollection } from "./live.js";
@@ -118,6 +118,11 @@ export default class Agents extends View {
         if (agentProps().sortMenu)
             return;
         this.folded = new Set();
+        // The list draws its own Pop scrollbar: redraw it when the scroll position moves.
+        this.listScroll = ScrollHandle.new();
+        this.thumbKey = "";
+        cx.timer.every(80, (cx) => { if (this.scrollKey() !== this.thumbKey)
+            cx.notify(); });
         // Each agent's last state and when it changed (ms), kept across restarts.
         try {
             this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}");
@@ -259,25 +264,47 @@ export default class Agents extends View {
         const on = k.address === shown;
         return h_flex()
             .id(`sub-${k.address}`)
-            .pl(39)
-            .pr(8)
-            .rounded(8)
-            .h(26)
+            .ml(58)
+            .mr(8)
+            .my(2)
+            .px(10)
+            .rounded(10)
+            .h(28)
             .flex_none()
             .gap(0)
             .items_center()
             .text_size(12.5)
-            .when(on, (el) => el.bg(t.raised))
+            // Pop: a sub-agent is a yellow-orange chip.
+            .font_weight(800)
+            .bg("#FFE38B")
+            .border_b(2)
+            .border_color("#E0B419")
+            .when(on, (el) => el.bg("#FFD23F"))
             .hover((s) => s.bg(t.hover))
             .on_click(() => (s.recordOwner ? run("pane.focus", { terminal: s.recordOwner })
             : this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
-            .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
-            .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
-            .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
+            .child(div().mr(6).text_color("#6B4A05").child(s.lines.length > 1 ? "  ".repeat(s.lines.length - 1) + "↳" : "↳"))
             .children(pic ? [div().mr(8).child(pic)] : [])
-            .child(div().flex_1().min_w(0).truncate().tooltip(name).text_color(on ? t.foreground : t.muted).child(name))
+            .child(div().flex_1().min_w(0).truncate().tooltip(name).text_color("#6B4A05").child(name))
             .when(Boolean(s.recordOwner), el => el.child(div().flex_none().mr(6).text_size(11).text_color(t.dim).child(SUB_STATUS[st ?? ""] ?? "")))
             .child(this.status({ status: st }, true));
+    }
+    scrollKey() {
+        const s = this.listScroll;
+        return `${Math.round(s.offset().y)}/${Math.round(s.viewport_size().height)}/${Math.round(s.content_size().height)}`;
+    }
+    // Always-visible scrollbar in the theme's colors: a thin track and a discreet thumb (the theme's dim color, translucent).
+    scrollbar(t) {
+        this.thumbKey = this.scrollKey();
+        const view = this.listScroll.viewport_size().height;
+        const content = this.listScroll.content_size().height;
+        const track = div().absolute().top(4).bottom(4).right(2).w(4).rounded_full().bg(t.oak_track ?? t.border);
+        if (view <= 0 || content <= view + 1)
+            return track;
+        const span = view - 8;
+        const height = Math.max(24, span * view / content);
+        const top = (span - height) * Math.min(1, this.listScroll.offset().y / (content - view));
+        return track.child(div().absolute().left(0).w(4).top(top).h(height).rounded_full().bg(`${t.dim.slice(0, 7)}59`));
     }
     status(a, compact = false) {
         return agentStatusMark(a.status, compact);
@@ -448,12 +475,12 @@ export default class Agents extends View {
                 .id(`ag-${a.address}`)
                 .relative()
                 .px(10)
-                .h(48)
+                .h(50)
                 .flex_none()
-                .rounded(10)
+                .rounded(14)
                 .items_center()
                 .gap(10)
-                .when(a.focused, (el) => el.bg(t.selected))
+                .when(a.focused, (el) => el.bg(t.selected).border_b(3).border_color(t.oak_select_edge ?? t.border))
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_hover((on, cx) => {
@@ -465,7 +492,7 @@ export default class Agents extends View {
             })
                 .on_click(() => run("pane.focus", { pane: a.pane }))
                 .child(div().id(`space-accent-${a.address}`).absolute().left(1).top(7).bottom(7).w(4).rounded(2).bg(spaceFill))
-                .children(pic ? [div().id(`agent-fold-${a.address}`).relative().size(40).flex_none().flex().items_center().justify_center()
+                .children(pic ? [div().id(`agent-fold-${a.address}`).relative().size(44).flex_none().rounded(14).bg(`${spaceFill}26`).flex().items_center().justify_center()
                     .when(companion !== undefined, el => {
                     if (!companion)
                         return el;
@@ -482,7 +509,7 @@ export default class Agents extends View {
                     .tooltip(`${stage?.label} · palier atteint au niveau ${stage?.level}`)
                     .child(image(`mods/oaklabs-companions/badges/${stage?.mark ?? "1"}.png`).size(21))))] : [])
                 .child(v_flex().flex_1().min_w(0).gap(4)
-                .child(div().truncate().font_medium().text_size(14).line_height("18px").tooltip(name).text_color(idle ? t.muted : t.foreground).child(name))
+                .child(div().truncate().font_weight(800).text_size(14).line_height("18px").tooltip(name).text_color(idle ? t.muted : t.foreground).child(name))
                 .child(div().truncate().text_size(12).line_height("16px").text_color(t.dim).tooltip(context).child(context)))
                 .when(subs.length > 0, el => el.child(fold(a, subs)))
                 .when(this.hovered === a.address, el => el.child(pin))
@@ -508,20 +535,27 @@ export default class Agents extends View {
             return h_flex()
                 .id(g.id)
                 .px(10)
-                .pt(4)
-                .h(32)
+                .pt(14)
+                .pb(6)
+                .h(52)
                 .flex_none()
                 .gap(6)
                 .items_center()
                 .text_size(12)
-                .font_semibold()
+                .font_weight(800)
                 .cursor_pointer()
                 .hover((s) => s.text_color(t.foreground))
                 .on_click((_e, cx) => {
                 open ? this.folded.add(g.id) : this.folded.delete(g.id);
                 cx.notify();
             })
-                .child(div().truncate().text_color(g.status ? t[g.status] : t.dim).child(g.label))
+                // A space's header is a chip tinted with the space color.
+                .when(!byPriority && g.id !== "pinned", el => {
+                const sc = spaceColors[g.members[0]?.space ?? ""] ?? "ansi6";
+                const fill = sc.startsWith("#") ? sc : (SPACE_MARK[sc] ?? t[sc] ?? "#22a99a");
+                return el.child(div().flex_none().px(10).py(3).rounded_full().bg(`${fill}33`).text_color(t.foreground).truncate().child(g.label));
+            })
+                .when(byPriority || g.id === "pinned", el => el.child(div().truncate().text_color(g.status ? t[g.status] : t.dim).child(g.label)))
                 .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
                 .child(div().flex_1())
                 .when(!open, (el) => el
@@ -535,26 +569,38 @@ export default class Agents extends View {
             .size_full()
             .min_h(0)
             .bg(t.chrome)
+            .font_family("Nunito")
             .text_size(13)
             .when(!collapsed, (el) => el.child(h_flex()
-            .px(22)
-            .h(44)
+            .pl(22)
+            .pr(16)
+            .h(48)
             .flex_none()
             .items_center()
             .justify_between()
             .child(h_flex().gap(8).items_center()
-            .child(div().text_size(15).font_semibold().text_color(t.dim).child("Agents"))
-            .child(div().px(5).py(1).rounded(5).border(1).border_color(t.border).text_size(11).text_color(t.dim).child(String(list.length))))
+            .child(div().font_family("Baloo 2").font_weight(800).text_size(19).text_color(t.foreground).child("Agents"))
+            .child(div().px(8).py(1).rounded_full().bg(t.solid).font_semibold().text_size(11).text_color(t.solid_foreground).child(String(list.length))))
             .child(div()
             .id("ag-sort")
-            .text_size(11)
-            .text_color(t.dim)
-            .hover((s) => s.text_color(t.foreground))
+            .size(30)
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(10)
+            .bg("#FFD8AD")
+            .border_b(3)
+            .border_color("#E9A766")
+            .text_color("#8A3B00")
+            .hover((s) => s.bg("#FFCB94"))
             .on_click(() => openOverlay({ mod: "oaklabs-companions", kind: "popup", width: 200, height: 140, props: { sortMenu: true } }))
             .tooltip(`Sort agents: ${sort.label}`)
             .child(svg(`mods/workspace-chrome/${sort.icon}.svg`).size(14)))))
             .when(list.length === 0 && !collapsed, (el) => el.child(div().px(22).text_size(13).text_color(t.dim).child("Les agents apparaissent ici lorsqu’ils signalent leur état.")))
-            .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 12).gap(4).overflow_y_scrollbar().mode("always").children(rows))
+            .child(v_flex().relative().flex_1().min_h(0)
+            .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 12).gap(4).overflow_y_scroll().track_scroll(this.listScroll).children(rows))
+            .when(!collapsed, (el) => el.child(this.scrollbar(t))))
             .when(collapsed, (el) => el.child(h_flex()
             .h(28)
             .items_center()

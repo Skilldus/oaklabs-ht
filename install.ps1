@@ -66,7 +66,8 @@ if (Test-Path -LiteralPath $sourceSounds -PathType Container) {
 foreach ($theme in @('Mewltiplex-Clair', 'Mewltiplex-Sombre')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "themes/$theme.json") -Destination $themes -Force
 }
-foreach ($mod in @('oaklabs-brand', 'oaklabs-pane', 'oaklabs-companions', 'oaklabs-spaces', 'oaklabs-tabs')) {
+# oaklabs-brand carries the Baloo 2 and Nunito fonts in fonts/: Herdr loads them from the mod, no system install needed.
+foreach ($mod in @('oaklabs-brand', 'oaklabs-pane', 'oaklabs-companions', 'oaklabs-spaces', 'oaklabs-tabs', 'oaklabs-status')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "mods/$mod") -Destination $mods -Recurse -Force
     if ((Invoke-Herdr @('check', (Join-Path $mods $mod))) -ne 0) {
         throw "Herdr could not load the $mod mod."

@@ -4,6 +4,10 @@ import { closeOverlay, props, setShared, shared, theme } from "herdr";
 import type { Context, FocusHandle, NativeElement } from "gpui-kit";
 import { AGENT_ICONS_KEY } from "./model.js";
 
+const RED = "#D71937";
+const SEAM = "#A60D2C";
+const CREAM = "#FFF6EE";
+
 export class AppSettings {
   private readonly focus: FocusHandle;
 
@@ -25,33 +29,33 @@ export class AppSettings {
   render(cx: Context): NativeElement {
     const t = theme();
     const portraits = shared(AGENT_ICONS_KEY) !== "sprites";
-    return v_flex().id("oaklabs-app-settings").track_focus(this.focus).size_full().rounded(16)
-      .border(1).border_color(t.border).bg(t.surface).text_color(t.foreground)
+    return v_flex().id("oaklabs-app-settings").track_focus(this.focus).size_full().rounded(20).overflow_hidden()
+      .border_b(5).border_color(SEAM).bg(t.surface).text_color(t.foreground).font_family("Nunito")
       .on_key_down((event, context) => {
         if (event.key === "escape") this.close();
         else if (event.key === "enter" || event.key === "space" || event.key === " ") this.toggle(context);
         else return;
         context.stop_propagation();
       })
-      .child(h_flex().h(64).flex_none().px(22).items_center().justify_between()
-        .child(div().text_size(19).font_semibold().child("Paramètres Mewltiplex"))
-        .child(div().id("oaklabs-settings-close").size(30).rounded(7).flex().items_center().justify_center()
-          .cursor_pointer().tooltip("Fermer les paramètres").hover(el => el.bg(t.hover))
+      .child(h_flex().h(62).flex_none().px(20).items_center().justify_between().rounded_t(20).bg(RED).border_b(4).border_color(SEAM).text_color(CREAM)
+        .child(div().font_family("Baloo 2").font_weight(800).text_size(22).child("Paramètres Mewltiplex"))
+        .child(div().id("oaklabs-settings-close").size(34).rounded(11).bg(SEAM).flex().items_center().justify_center()
+          .cursor_pointer().tooltip("Fermer les paramètres")
           .on_click(() => this.close()).child(svg("mods/pane/close.svg").size(14))))
-      .child(v_flex().p(22).pt(8).gap(12)
-        .child(div().text_size(12).font_semibold().text_color(t.muted).child("APPARENCE"))
-        .child(h_flex().id("oaklabs-agent-icons-toggle").h(70).px(14).gap(14).items_center()
-          .rounded(10).border(1).border_color(t.border).bg(t.raised)
-          .cursor_pointer().hover(el => el.bg(t.hover)).on_click((_event, context) => this.toggle(context))
+      .child(v_flex().px(20).pt(16).pb(14).gap(10)
+        .child(div().text_size(12).font_weight(800).text_color(t.muted).child("Apparence"))
+        .child(h_flex().id("oaklabs-agent-icons-toggle").h(68).px(16).gap(14).items_center()
+          .rounded(16).bg("#FFD8AD").border_b(4).border_color("#E9A766")
+          .cursor_pointer().on_click((_event, context) => this.toggle(context))
           .tooltip("Icônes des agents : choisir entre portraits PMD et sprites animés")
-          .child(v_flex().flex_1().gap(4)
-            .child(div().text_size(14).font_medium().child("Icônes des agents"))
-            .child(div().text_size(12).text_color(t.muted).child(portraits ? "Portraits Pokémon Mystery Dungeon" : "Sprites animés")))
-          .child(h_flex().w(42).h(24).px(3).flex_none().items_center()
-            .rounded_full().bg(portraits ? t.accent : t.border)
-            .when(portraits, el => el.child(div().w(18)))
-            .child(div().size(18).rounded_full().bg(t.foreground))))
-        .child(div().text_size(12).text_color(t.muted)
+          .child(v_flex().flex_1().gap(2)
+            .child(div().font_family("Baloo 2").font_weight(800).text_size(17).text_color("#14161D").child("Icônes des agents"))
+            .child(div().text_size(12).font_semibold().text_color("#5A3A1F").child(portraits ? "Portraits Pokémon Mystery Dungeon" : "Sprites animés")))
+          .child(h_flex().w(50).h(28).px(3).flex_none().items_center()
+            .rounded_full().bg(portraits ? RED : "#DBC8BA").border_b(3).border_color(portraits ? SEAM : "#B8A99C")
+            .when(portraits, el => el.child(div().w(22)))
+            .child(div().size(22).rounded_full().bg("#FFFFFF"))))
+        .child(div().text_size(12).font_semibold().text_color(t.muted)
           .child("Ce choix s’applique à la liste des agents dans la barre latérale.")));
   }
 }

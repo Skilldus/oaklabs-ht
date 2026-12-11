@@ -25,11 +25,11 @@ function toggleSidebar() {
 }
 
 function lens() {
-  return div().id("oaklabs-open-box").size(36).flex_none()
+  return div().id("oaklabs-open-box").size(44).flex_none()
     .cursor_pointer().tooltip("Ouvrir la Boîte PC")
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click(() => run("mod.open", { name: "oaklabs-companions" }))
-    .child(image("mods/oaklabs-brand/logo.png").size(36));
+    .child(image("mods/oaklabs-brand/logo.png").size(44));
 }
 
 function button(id: string, icon: "search" | "sidebar", action: () => void) {
@@ -46,12 +46,12 @@ export default class OakLabsBrand extends View {
   private footer(collapsed: boolean) {
     const t = theme();
     const row = (id: string, icon: string, label: string, action: () => void) =>
-      h_flex().id(id).h(32).flex_none().px(collapsed ? 0 : 10).gap(10).items_center().rounded(8)
+      h_flex().id(id).h(34).flex_none().px(collapsed ? 0 : 10).gap(10).items_center().rounded(10).font_semibold()
         .when(collapsed, el => el.justify_center().tooltip(label))
         .text_size(13).text_color(t.muted).cursor_pointer().hover(el => el.bg(t.hover).text_color(t.foreground))
         .on_click(action).child(svg(icon.startsWith("mods/") ? icon : `mods/workspace-chrome/${icon}.svg`).size(16))
         .when(!collapsed, el => el.child(label));
-    return v_flex().size_full().px(collapsed ? 6 : 12).py(8).gap(4).bg(t.chrome)
+    return v_flex().size_full().px(collapsed ? 6 : 12).py(8).gap(4).bg(t.chrome).font_family("Nunito")
       .child(row("oaklabs-box-shortcut", "archive", "Boîte PC", () => run("mod.open", { name: "oaklabs-companions" })))
       .child(row("settings", "settings", "Réglages", () => run("app.settings")))
       .child(row("oaklabs-settings", "mods/oaklabs-brand/pokeball.svg", "Paramètres Mewltiplex", () =>
@@ -67,14 +67,14 @@ export default class OakLabsBrand extends View {
     const collapsed = (sidebarWidth ?? Infinity) < 160;
     if ((props() as { footer?: boolean } | null)?.footer) return this.footer(collapsed);
 
-    return h_flex().relative().size_full().bg("#D71937")
+    return h_flex().relative().size_full().bg("#D71937").border_b(4).border_color("#A60D2C").rounded_br(22)
       .pl(collapsed ? 6 : 16).pr(12).gap(4).items_center().text_size(14)
       .when(trafficLights && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el
         .child(h_flex().flex_1().min_w(0).overflow_hidden().gap(8).items_center()
           .child(lens())
-          .child(div().h(36).min_w(0).flex().items_center().font_semibold()
-            .text_size(trafficLights ? 14 : 19).line_height("24px")
+          .child(div().h(44).min_w(0).flex().items_center().font_family("Baloo 2").font_weight(800)
+            .text_size(trafficLights ? 18 : 28).line_height("32px")
             .truncate().text_color("#FFF6EE").child("Mewltiplex")))
         .child(button("search", "search", () => run("mod.open", { name: "picker" }))))
       .when(!(collapsed && macos), el => el.child(button("sidebar-toggle", "sidebar", toggleSidebar)));

@@ -20,7 +20,7 @@
   ],
   "terminal_opacity": 0,
   "divider": {
-    "width": 1,
+    "width": 0,
     "color": "border"
   },
   "children": [
@@ -39,7 +39,7 @@
           "id": "brand",
           "type": "block",
           "size": {
-            "px": 64
+            "px": 82
           },
           "window_drag": true,
           "content": {
@@ -81,7 +81,7 @@
           "id": "sidebar-footer",
           "type": "block",
           "size": {
-            "px": 160
+            "px": 172
           },
           "content": {
             "mod": "oaklabs-brand",
@@ -101,7 +101,7 @@
           "id": "tabs",
           "type": "block",
           "size": {
-            "px": 64
+            "px": 60
           },
           "window_drag": true,
           "content": {
@@ -118,27 +118,28 @@
             {
               "id": "main",
               "type": "block",
+              "radius": 22,
+              "shadow": "md",
               "content": {
                 "tab": "active",
                 "pane": {
                   "gap": 12,
-                  "radius": 14,
-                  "shadow": "sm",
+                  "radius": 22,
                   "background": "background",
                   "lone": true,
                   "border": {
-                    "width": 1,
+                    "width": 0,
                     "color": "border"
                   },
                   "focus": {
-                    "width": 1,
-                    "color": "ring"
+                    "width": 0,
+                    "color": "border"
                   },
                   "header": {
                     "content": {
                       "mod": "oaklabs-pane"
                     },
-                    "height": 64,
+                    "height": 78,
                     "position": "top",
                     "reveal": "always"
                   }
@@ -184,10 +185,10 @@
           "id": "status",
           "type": "block",
           "size": {
-            "px": 30
+            "px": 36
           },
           "content": {
-            "mod": "workspace-status"
+            "mod": "oaklabs-status"
           }
         }
       ]

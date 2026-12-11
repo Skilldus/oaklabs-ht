@@ -27,6 +27,7 @@ declare module "gpui-kit" {
     children(children: Iterable<NativeElement | string>): this;
     flex(): this;
     flex_1(): this;
+    flex_initial(): this;
     flex_none(): this;
     cursor_pointer(): this;
     font_bold(): this;
@@ -46,16 +47,19 @@ declare module "gpui-kit" {
     max_w(value: Length): this;
     min_w(value: Length): this;
     min_h(value: Length): this;
+    ml(value: Length): this;
     mode(value: "always"): this;
     mr(value: Length): this;
     mt(value: Length): this;
     mx(value: Length): this;
+    my(value: Length): this;
     on_click(handler: (event: unknown, cx: Context) => void): this;
     on_hover(handler: (hovered: boolean, cx: Context) => void): this;
     on_mouse_down(button: "left" | "right" | "middle", handler: (event: unknown, cx: Context) => void): this;
     on_key_down(handler: (event: { key: string }, cx: Context) => void): this;
     on_size_change(handler: (size: { width: number; height: number }, cx: Context) => void): this;
     overflow_hidden(): this;
+    overflow_y_scroll(): this;
     overflow_y_scrollbar(): this;
     p(value: Length): this;
     pb(value: Length): this;
@@ -69,6 +73,7 @@ declare module "gpui-kit" {
     rounded(value: Length): this;
     rounded_b(value: Length): this;
     rounded_bl(value: Length): this;
+    rounded_br(value: Length): this;
     rounded_full(): this;
     rounded_t(value: Length): this;
     shadow_sm(): this;
@@ -105,6 +110,11 @@ declare module "gpui-base" {
 
   export function h_flex(): NativeElement;
   export function v_flex(): NativeElement;
-  export interface ScrollHandle { scroll_to_item(index: number): void }
+  export interface ScrollHandle {
+    scroll_to_item(index: number): void;
+    offset(): { x: number; y: number };
+    content_size(): { width: number; height: number };
+    viewport_size(): { width: number; height: number };
+  }
   export const ScrollHandle: { new: () => ScrollHandle };
 }
