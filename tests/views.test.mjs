@@ -30,7 +30,7 @@ function labels(root) {
   return nodes(root).flatMap(item => item.content.filter(child => typeof child === "string"));
 }
 
-async function harness() {
+async function harness(usageReadings = {}) {
   const context = createContext({ localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
   const shared = new Map();
   const calls = [];
@@ -38,7 +38,10 @@ async function harness() {
   const unavailablePortraits = new Set();
   const portraitRequests = [];
   const spawned = [];
+  const timers = [];
+  let notifications = 0;
   let sidebarWidth = null;
+  let panelLayout = null;
   let props = {};
   const program = { name: "Claude Code", agent: true, icon: "mods/program/claude.svg", tint: true };
   const agents = [1, 2].map(index => ({
@@ -62,7 +65,7 @@ async function harness() {
     content_size: () => ({ width: 0, height: 0 }),
     viewport_size: () => ({ width: 0, height: 0 }),
   };
-  const cx = { focus_handle: () => ({ focus() {} }), notify() {}, timer: { every() {} }, write_to_clipboard(text) { calls.push(["clipboard", text]); }, stop_propagation() {},
+  const cx = { focus_handle: () => ({ focus() {} }), notify() { notifications++; }, timer: { every(ms, callback) { timers.push({ ms, callback }); } }, write_to_clipboard(text) { calls.push(["clipboard", text]); }, stop_propagation() {},
     spawn(work) { spawned.push(work({ notify() {} })); } };
   const mocks = {
     "gpui-kit": { View: class {}, div: () => element(), image: path => element("image", path), svg: path => element("svg", path) },
@@ -71,12 +74,24 @@ async function harness() {
       props: () => props, theme: () => colors, checking: () => false, appHome: () => "/home/test",
       agents: () => agents, terminals: () => terminals, spaces: () => spaces, focused: () => ({ pane: "pane-2" }),
       panes: () => agents.map(agent => ({ ...agent, terminal: agent.address, cwd: "/projects/oaklabs", name: null })),
-      home: () => "/home/test", layout: () => sidebarWidth === null ? null : { id: "sidebar", size: { px: sidebarWidth } }, window: () => null, settings: () => ({ zoom: 1 }),
+      home: () => "/home/test", layout: () => panelLayout ?? (sidebarWidth === null ? null : { id: "sidebar", size: { px: sidebarWidth } }), window: () => null, settings: () => ({ zoom: 1 }),
       openOverlay: spec => calls.push(["open", spec]),
       shared: key => shared.get(key), setShared: (key, value) => shared.set(key, value),
       setAgentOrder: () => {},
-      exec: async (_command, args) => { calls.push(["exec", _command, args]); return { code: [...unavailableSprites].some(pokemon => args.at(-1).includes(`/${pokemon}.`)) ? 1 : 0 }; },
-      closeOverlay: id => calls.push(["close", id]), run: (...args) => calls.push(["run", ...args]),
+      exec: async (_command, args) => {
+        calls.push(["exec", _command, args]);
+        if (_command === "node") return { code: 0, stdout: JSON.stringify(usageReadings[args.at(-1)] ?? null) };
+        return { code: [...unavailableSprites].some(pokemon => args.at(-1).includes(`/${pokemon}.`)) ? 1 : 0 };
+      },
+      closeOverlay: id => calls.push(["close", id]), run: (...args) => {
+        calls.push(["run", ...args]);
+        const [command, options] = args;
+        if (!panelLayout) return;
+        const panel = panelLayout.children.find(child => child.id === "panel");
+        if (command === "layout.show" && options.id === "panel") panel.hidden = false;
+        if (command === "layout.hide" && options.id === "panel") panel.hidden = true;
+        if (command === "layout.select" && options.stack === "panel-body") panel.children[0].active = options.child;
+      },
     },
     sprites: { sprite: pokemon => unavailableSprites.has(pokemon) ? null : `sprites/${pokemon}.gif` },
     portraits: { portrait: pokemon => {
@@ -107,6 +122,8 @@ async function harness() {
   await paneModule.evaluate();
   const tabsModule = await load(new URL("../mods/oaklabs-tabs/main.js", import.meta.url).href);
   await tabsModule.evaluate();
+  const usageModule = await load(new URL("../mods/oaklabs-usage/main.js", import.meta.url).href);
+  await usageModule.evaluate();
   const sidebarModule = await load(new URL("../mods/oaklabs-companions/sidebar.js", import.meta.url).href);
   await sidebarModule.evaluate();
   const settingsModule = await load(new URL("../mods/oaklabs-companions/settings.js", import.meta.url).href);
@@ -116,10 +133,15 @@ async function harness() {
   const mainModule = await load(new URL("../mods/oaklabs-companions/main.js", import.meta.url).href);
   await mainModule.evaluate();
   return { box: new boxModule.namespace.Box(cx), Toast: toastModule.namespace.Toast, Pane: paneModule.namespace.default,
-    Tabs: tabsModule.namespace.default, Agents: sidebarModule.namespace.default, AppSettings: settingsModule.namespace.AppSettings,
+    Tabs: tabsModule.namespace.default, Usage: usageModule.namespace.default, Agents: sidebarModule.namespace.default, AppSettings: settingsModule.namespace.AppSettings,
     Brand: brandModule.namespace.default, Companions: mainModule.namespace.default, shared, calls, cx,
-    unavailableSprites, unavailablePortraits, portraitRequests, spawned, agents, terminals,
+    unavailableSprites, unavailablePortraits, portraitRequests, spawned, agents, terminals, timers,
+    notificationCount() { return notifications; },
     setSidebarWidth(value) { sidebarWidth = value; },
+    setPanelLayout() { panelLayout = { id: "root", children: [
+      { id: "sidebar", size: { px: 296 } },
+      { id: "panel", hidden: true, children: [{ id: "panel-body", active: "files" }] },
+    ] }; },
     setProps(value) { props = value; },
     setAgentStatus(address, status) { agents.find(agent => agent.address === address).status = status; } };
 }
@@ -261,7 +283,7 @@ test("Claude records show compact states, fold with their count, and focus the r
   terminals[0].records = {
     first: { app: "claude-code", state: "working", title: ` \n${taskTitle}\t\u0000 ` },
     second: { app: "claude-code", state: "blocked", title: { invalid: true } },
-    third: { app: "claude-code", state: "idle", title: " \t\n " },
+    third: { app: "claude-code", state: "working", title: " \t\n " },
   };
   const view = new Agents();
   view.init({}, cx);
@@ -272,7 +294,7 @@ test("Claude records show compact states, fold with their count, and focus the r
     assert.equal(nodes(recordRow(tree, "t1", "first")).find(node => node.content.includes(taskTitle)).attributes.tooltip[0], taskTitle);
     assert.ok(nodes(recordRow(tree, "t1", "first")).some(node => node.attributes.spin?.[0] === 1800));
     assert.ok(labels(recordRow(tree, "t1", "second")).includes("Attend ton aide"));
-    assert.ok(labels(recordRow(tree, "t1", "third")).includes("Au repos"));
+    assert.ok(labels(recordRow(tree, "t1", "third")).includes("En cours"));
     assert.ok(labels(recordRow(tree, "t1", "second")).includes("Sous-agent 2"));
     assert.ok(labels(recordRow(tree, "t1", "third")).includes("Sous-agent 3"));
     assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Besoin de toi"));
@@ -305,6 +327,58 @@ test("record removal restores the parent state without awarding a completion or 
   assert.ok(!nodes(tree).some(node => node.attributes.id?.[0] === "fold-t1"));
   assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Au repos"));
   assert.equal(JSON.stringify(shared.get("oaklabs.companions.v1")), collection);
+});
+
+test("the final record disappears on idle or done without waiting for core to clear it", async () => {
+  const { Agents, cx, terminals, shared } = await harness();
+  const view = new Agents();
+  view.init({}, cx);
+  view.render(cx);
+  const collection = JSON.stringify(shared.get("oaklabs.companions.v1"));
+  for (const sort of ["priority", "grouped"]) {
+    shared.set("agents.sort", sort);
+    for (const finalState of ["idle", "done", "clear"]) {
+      terminals[0].records = { last: { app: "claude-code", state: "working" } };
+      recordRow(view.render(cx), "t1", "last");
+      terminals[0].records.last.state = finalState;
+      const tree = view.render(cx);
+      assert.ok(!nodes(tree).some(node => node.attributes.id?.[0]?.startsWith("sub-record-")));
+      assert.ok(!nodes(tree).some(node => node.attributes.id?.[0] === "fold-t1"));
+      assert.ok(nodes(find(tree, "ag-t1")).some(node => node.attributes.tooltip?.[0] === "Au repos"));
+    }
+  }
+  assert.equal(JSON.stringify(shared.get("oaklabs.companions.v1")), collection);
+});
+
+test("record-only changes request a refresh even after the parent has returned to the prompt", async () => {
+  const { Agents, cx, terminals, agents, calls, timers, notificationCount } = await harness();
+  const view = new Agents();
+  view.init({}, cx);
+  agents[0].status = "done";
+  view.render(cx);
+  const refresh = timers.find(timer => timer.ms === 1000)?.callback;
+  assert.ok(refresh);
+  const before = notificationCount();
+  refresh(cx);
+  assert.equal(notificationCount(), before, "unchanged snapshots do not redraw");
+  terminals[0].records = { background: { app: "claude-code", state: "working", title: "Continue background work" } };
+  refresh(cx);
+  assert.equal(notificationCount(), before + 1);
+  recordRow(view.render(cx), "t1", "background");
+  terminals[0].records.background.state = "idle";
+  refresh(cx);
+  assert.equal(notificationCount(), before + 2);
+  assert.ok(!nodes(view.render(cx)).some(node => node.attributes.id?.[0] === "fold-t1"));
+  terminals[0].records.background.state = "blocked";
+  refresh(cx);
+  recordRow(view.render(cx), "t1", "background");
+  terminals[0].records = {};
+  refresh(cx);
+  assert.equal(notificationCount(), before + 4);
+  assert.ok(!nodes(view.render(cx)).some(node => node.attributes.id?.[0] === "fold-t1"));
+  refresh(cx);
+  assert.equal(notificationCount(), before + 4);
+  assert.ok(!calls.some(call => call[0] === "exec"));
 });
 
 test("malformed, finished and non-Claude records are ignored; remote record IDs remain display-only", async () => {
@@ -418,6 +492,40 @@ test("the sidebar settings entry opens app settings and its switch selects agent
   assert.equal(find(view.render(cx), "sprite-t1").path, "data/oaklabs-companions/portraits/151.png");
   find(settings.render(cx), "oaklabs-settings-close").attributes.on_click[0]();
   assert.deepEqual(calls.at(-1), ["close", "settings-overlay"]);
+});
+
+test("the quota button toggles the right panel below the header without a close button and each quota expires independently", async () => {
+  const now = Date.now();
+  const state = await harness({
+    claude: { observedAt: now, session: { used: 0, resetMs: now + 3600000 }, week: null },
+    codex: { observedAt: now - 3600000, saved: true, session: { used: 99, resetMs: now - 1000 }, week: { used: 14, resetMs: now + 86400000 } },
+  });
+  const { Tabs, Usage, cx, calls, spawned } = state;
+  state.setPanelLayout();
+  const tabs = new Tabs();
+  tabs.init();
+  const row = tabs.render(cx);
+  const plus = row.content.indexOf(find(row, "tab-new"));
+  assert.equal(row.content[plus + 1], find(row, "usage"));
+  find(row, "usage").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.slice(-2))), [
+    ["run", "layout.select", { stack: "panel-body", child: "usage-panel" }],
+    ["run", "layout.show", { id: "panel" }],
+  ]);
+  find(tabs.render(cx), "usage").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "layout.hide", { id: "panel" }]);
+  find(tabs.render(cx), "usage").attributes.on_click[0]();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ["run", "layout.show", { id: "panel" }]);
+  const panel = new Usage();
+  state.setProps({ overlay: "my-usage" });
+  panel.init(null, cx);
+  await Promise.all(spawned);
+  const tree = panel.render(cx);
+  const text = labels(tree).join("\n");
+  assert.match(text, /Claude Code[\s\S]*0 %[\s\S]*Reset dans 1 h 00 min/);
+  assert.match(text, /Codex[\s\S]*Relevé expiré[\s\S]*Semaine · 14 %[\s\S]*Relevé local/);
+  assert.doesNotMatch(text, /99 %/);
+  assert.equal(nodes(tree).some(node => node.attributes.id?.[0] === "close-usage"), false);
 });
 
 test("notifications resolve the exact agent and keep their original action", async () => {

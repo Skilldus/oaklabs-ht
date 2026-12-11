@@ -83,7 +83,9 @@ function recordKids(terminal: TerminalInfo | undefined): TreeRow[] {
     const report = value as { app?: unknown; state?: unknown; title?: unknown };
     if (report.app !== "claude-code") continue;
     const status = report.state === "error" ? "blocked" : report.state;
-    if (status !== "working" && status !== "blocked" && status !== "idle") continue;
+    // Core may retain a finished helper's idle report until an explicit clear.
+    // This list follows current work and requests for help, not session history.
+    if (status !== "working" && status !== "blocked") continue;
     const name = typeof report.title === "string"
       ? report.title.replace(/[\x00-\x1f\x7f-\x9f]/g, " ").replace(/\s+/g, " ").trim() : "";
     kids.push({
@@ -93,7 +95,10 @@ function recordKids(terminal: TerminalInfo | undefined): TreeRow[] {
   }
   return kids;
 }
-const SUB_STATUS: Readonly<Record<string, string>> = { working: "En cours", blocked: "Attend ton aide", idle: "Au repos" };
+function recordSnapshot(all: TerminalInfo[]): string {
+  return JSON.stringify(all.flatMap(terminal => recordKids(terminal).map(({ t }) => [t.address, t.status, t.name])));
+}
+const SUB_STATUS: Readonly<Record<string, string>> = { working: "En cours", blocked: "Attend ton aide" };
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -129,6 +134,7 @@ export default class Agents extends View {
   declare private celebratingUntil: Map<number, number>;
   declare private listScroll: ScrollHandle;
   declare private thumbKey: string;
+  declare private recordsSeen: string;
 
   override init(_props: unknown, cx: Context) {
     if (agentProps().sortMenu) return;
@@ -146,6 +152,15 @@ export default class Agents extends View {
     this.migratingPins = new Set();
     this.milestoneRanks = new Map();
     this.celebratingUntil = new Map();
+    this.recordsSeen = "[]";
+    // A child can stop after its parent has already returned to the prompt.
+    // Check records independently of root status changes, without shell polling.
+    cx.timer.every(1000, (cx) => {
+      const next = recordSnapshot(terminals());
+      if (next === this.recordsSeen) return;
+      this.recordsSeen = next;
+      cx.notify();
+    });
     cx.timer.every(30000, (cx) => cx.notify());
     cx.timer.every(500, (cx) => {
       const now = Date.now();
@@ -315,6 +330,7 @@ export default class Agents extends View {
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
+    this.recordsSeen = recordSnapshot(all);
     const targets = liveAgents(list, all);
     const collection = refreshCollection(targets);
     for (const companion of collection.companions) {

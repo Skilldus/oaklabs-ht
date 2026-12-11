@@ -21,6 +21,12 @@ Pokemon Mewltiplex donne à [Herdr](https://herdr.dev/) un habillage pop inspir�
 
 Les aperçus utilisent des données fictives et ont été composés localement à partir de captures de Herdr.
 
+## Consommation de Claude Code et Codex
+
+La jauge à droite du **+** ouvre et ferme le panneau **Consommation**, placé à droite des terminaux sous la barre supérieure. Chaque service affiche le pourcentage de session utilisé, le temps avant le reset et, en dessous, la consommation hebdomadaire. Le panneau actualise les relevés toutes les minutes tant qu’il est ouvert.
+
+Ce suivi utilise Node.js dans le PATH de Herdr. Pour Claude Code, il reprend le cache local de `ccstatusline` le plus récemment actualisé. Pour Codex, il interroge la CLI connectée à ChatGPT et peut afficher le dernier relevé de ses journaux de session récents si la lecture du compte échoue. Chaque carte indique la date de sa mesure.
+
 ## Installation
 
 Compatible avec **Herdr App 0.1.16 ou plus récent** sur Windows, macOS et Linux.

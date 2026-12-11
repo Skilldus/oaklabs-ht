@@ -47,7 +47,7 @@ if [ -f "$repo/sounds/chatot.mp3" ]; then
 fi
 cp "$repo/themes/Mewltiplex-Clair.json" "$repo/themes/Mewltiplex-Sombre.json" "$config/themes/"
 # oaklabs-brand carries the Baloo 2 and Nunito fonts in fonts/: Herdr loads them from the mod, no system install needed.
-for mod in oaklabs-brand oaklabs-pane oaklabs-companions oaklabs-spaces oaklabs-tabs oaklabs-status; do
+for mod in oaklabs-brand oaklabs-pane oaklabs-companions oaklabs-spaces oaklabs-tabs oaklabs-status oaklabs-usage; do
     cp -R "$repo/mods/$mod" "$config/mods/"
     "$app" check "$config/mods/$mod"
 done
