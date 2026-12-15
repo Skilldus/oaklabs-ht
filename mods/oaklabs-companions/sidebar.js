@@ -295,7 +295,7 @@ export default class Agents extends View {
             .border_b(2)
             .border_color("#E0B419")
             .when(on, (el) => el.bg("#FFD23F"))
-            .hover((s) => s.bg(t.hover))
+            .hover((s) => s.bg(on ? "#FFBE2E" : "#FFD23F"))
             .on_click(() => (s.recordOwner ? run("pane.focus", { terminal: s.recordOwner })
             : this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
             .child(div().mr(6).text_color("#6B4A05").child(s.lines.length > 1 ? "  ".repeat(s.lines.length - 1) + "↳" : "↳"))
